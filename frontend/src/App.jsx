@@ -439,10 +439,19 @@ export default function App() {
     0
   );
   const selected = results.find((r) => r.learnerId === selectedId);
-  const comment = analysis?.learners.find(
+  const selectedAnalysis = analysis?.learners.find(
     (l) => l.learnerId === selectedId
-  )?.comment;
+  );
+  const comment = selectedAnalysis?.comment;
   const summary = analysis?.summary;
+  const subjectAlerts = analysis?.subjects
+    ? SUBJECTS.filter(
+        (s) => (analysis.subjects[s.key]?.below50?.length ?? 0) > 0
+      ).map((s) => ({
+        subject: s.key,
+        names: analysis.subjects[s.key].below50,
+      }))
+    : [];
 
   return (
     <div className="app">
@@ -470,31 +479,52 @@ export default function App() {
       </header>
 
       <section className="year-toolbar" aria-label="Select school year">
-        <div className="year-select-group">
-          <label htmlFor="year-select">Class Year</label>
-          <select
-            id="year-select"
-            className="year-dropdown"
-            value={activeYear}
-            onChange={(e) => handleYearSwitch(e.target.value)}
-            disabled={Boolean(editingId)}
-          >
-            {YEARS.map((year) => {
-              const count = yearCounts[year] ?? 0;
-              return (
+        <div className="year-toolbar-top">
+          <div className="year-select-group">
+            <label htmlFor="year-select">Class Year</label>
+            <select
+              id="year-select"
+              className="year-dropdown"
+              value={activeYear}
+              onChange={(e) => handleYearSwitch(e.target.value)}
+              disabled={Boolean(editingId)}
+            >
+              {YEARS.map((year) => (
                 <option key={year} value={year}>
-                  {year} ({count} {count === 1 ? "student" : "students"})
+                  {year}
                 </option>
-              );
-            })}
-          </select>
+              ))}
+            </select>
+          </div>
+          <div className="year-stats-bar">
+            <span className="year-pill">{activeYear}</span>
+            <span className="year-total-meta">
+              {totalAcrossAllYears}{" "}
+              {totalAcrossAllYears === 1 ? "student" : "students"} across all
+              years
+            </span>
+          </div>
         </div>
-        <div className="year-stats-bar">
-          <span className="year-pill">{activeYear}</span>
-          <span className="year-total-meta">
-            {results.length} {results.length === 1 ? "student" : "students"} in{" "}
-            {activeYear} · {totalAcrossAllYears} total across all years
-          </span>
+
+        <div className="year-counts-strip" aria-label="Students per year">
+          {YEARS.map((year) => {
+            const count = yearCounts[year] ?? 0;
+            const isActive = year === activeYear;
+            return (
+              <button
+                key={year}
+                type="button"
+                className={
+                  isActive ? "year-count-item active" : "year-count-item"
+                }
+                onClick={() => !editingId && handleYearSwitch(year)}
+                disabled={Boolean(editingId)}
+              >
+                <span className="yc-label">{year}</span>
+                <strong className="yc-num">{count}</strong>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -604,38 +634,70 @@ export default function App() {
 
       {summary && summary.learners > 0 && (
         <section className="card">
-          <h2>Class insights — {activeYear}</h2>
-          <div className="stats">
+          <div className="section-head">
+            <h2>Class insights — {activeYear}</h2>
+            <span className="hint">
+              {summary.learners}{" "}
+              {summary.learners === 1 ? "student" : "students"} analysed
+            </span>
+          </div>
+
+          <div className="stats stats-grid-6">
             <div className="stat">
               <span>{activeYear} average</span>
               <strong>{summary.classAverage}%</strong>
+            </div>
+            <div className="stat">
+              <span>Median average</span>
+              <strong>{summary.medianAverage}%</strong>
+            </div>
+            <div className="stat stat-pass">
+              <span>Pass rate (≥ 50%)</span>
+              <strong>{summary.passRate}%</strong>
+              <small>
+                {summary.passedCount} of {summary.learners} passed
+              </small>
+            </div>
+            <div className="stat">
+              <span>Easiest subject</span>
+              <strong>{summary.easiestSubject}</strong>
             </div>
             <div className="stat">
               <span>Hardest subject</span>
               <strong>{summary.hardestSubject}</strong>
             </div>
             <div className="stat">
-              <span>Easiest subject</span>
-              <strong>{summary.easiestSubject}</strong>
+              <span>Needs attention</span>
+              <strong>{summary.needsAttention.length}</strong>
+              <small>below 50% average</small>
             </div>
           </div>
 
-          <h3>Compulsory subject averages</h3>
-          {SUBJECTS.filter((s) => analysis.subjects[s.key]).map((subj) => {
-            const stat = analysis.subjects[subj.key];
-            return (
-              <div key={subj.key} className="bar-row">
-                <span className="bar-label">{subj.key}</span>
-                <div className="bar-track">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${stat.average}%` }}
-                  />
+          <h3>Compulsory subject performance</h3>
+          <div className="subject-analytics-list">
+            {SUBJECTS.filter((s) => analysis.subjects[s.key]).map((subj) => {
+              const stat = analysis.subjects[subj.key];
+              return (
+                <div key={subj.key} className="subject-analytics-row">
+                  <div className="bar-row">
+                    <span className="bar-label">{subj.key}</span>
+                    <div className="bar-track">
+                      <div
+                        className="bar-fill"
+                        style={{ width: `${stat.average}%` }}
+                      />
+                    </div>
+                    <span className="bar-score">{stat.average}%</span>
+                  </div>
+                  <div className="subject-submeta">
+                    <span>Low: {stat.lowest}</span>
+                    <span>High: {stat.highest}</span>
+                    <span>Pass rate: {stat.passRate}%</span>
+                  </div>
                 </div>
-                <span className="bar-score">{stat.average}</span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
 
           <h3>Grade spread</h3>
           <div className="grade-spread">
@@ -648,18 +710,57 @@ export default function App() {
               ))}
           </div>
 
-          <h3>Needs attention</h3>
-          {summary.needsAttention.length === 0 ? (
-            <p className="hint">
-              No learner in {activeYear} is below 50% average.
-            </p>
-          ) : (
-            <ul className="attention">
-              {summary.needsAttention.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          )}
+          <div className="insights-split">
+            <div className="insight-box insight-box--good">
+              <h3>Top performers</h3>
+              {summary.topPerformers && summary.topPerformers.length > 0 ? (
+                <ul className="top-list">
+                  {summary.topPerformers.map((p) => (
+                    <li key={p.learnerId}>
+                      <span>
+                        <strong>#{p.position}</strong> {p.name}
+                      </span>
+                      <span className="top-score">
+                        {p.average}%{" "}
+                        <span className={`grade grade-${p.grade}`}>
+                          {p.grade}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="hint">No student has reached 50% average yet.</p>
+              )}
+            </div>
+
+            <div className="insight-box insight-box--warn">
+              <h3>Needs attention</h3>
+              {summary.needsAttention.length === 0 ? (
+                <p className="hint">
+                  No learner in {activeYear} is below 50% average.
+                </p>
+              ) : (
+                <ul className="attention">
+                  {summary.needsAttention.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              )}
+              {subjectAlerts.length > 0 && (
+                <div className="subject-alerts">
+                  <strong>Subject scores below 50%:</strong>
+                  <ul>
+                    {subjectAlerts.map((a) => (
+                      <li key={a.subject}>
+                        <span>{a.subject}:</span> {a.names.join(", ")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
         </section>
       )}
 
@@ -790,6 +891,18 @@ export default function App() {
               );
             }
           )}
+          {selectedAnalysis &&
+            selectedAnalysis.strongest &&
+            selectedAnalysis.strongest !== selectedAnalysis.weakest && (
+              <div className="report-highlights">
+                <span className="pill-good">
+                  Strongest: {selectedAnalysis.strongest}
+                </span>
+                <span className="pill-warn">
+                  Focus area: {selectedAnalysis.weakest}
+                </span>
+              </div>
+            )}
           {comment && <p className="comment">{comment}</p>}
           <button className="print" onClick={() => window.print()}>
             Print report

@@ -20,7 +20,7 @@ For deep technical details (architecture diagram, database schema, security flow
 - **Automatic Student IDs & organized input** — Enter a student's full name and 4 subject scores in one form with real-time Total, Average, and Grade preview; Student IDs (`Y1-001`, `Y2-001`, ...) are assigned automatically
 - **Persistent database storage** — Teacher accounts (`users`), student records (`students`), and marks (`marks`) are persisted in an H2 file-backed database (`backend/data/examdb.mv.db`), surviving restarts
 - **Individual printable reports** — Click any student row to open their report card with subject score bars, personalised comment, and browser print layout
-- **Class insights** — Per-year class average, hardest and easiest subject, compulsory subject averages, grade spread, and learners needing attention (average below 50%)
+- **Class insights** — Per-year class average, median average, pass rate (≥ 50%), hardest and easiest subject, compulsory subject performance (average, low, high, pass rate), grade spread, top performers, and learners/subjects needing attention
 
 ## Project structure
 

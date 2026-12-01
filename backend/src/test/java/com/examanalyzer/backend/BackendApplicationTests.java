@@ -142,12 +142,16 @@ class BackendApplicationTests {
         assertTrue(y4Results.body().contains("Samuel Kigozi"));
         assertFalse(y4Results.body().contains("Grace Atim"));
 
-        // 7. Seed sample data strictly into Year 7 and verify Python analysis for Year 7
+        // 7. Seed sample data strictly into Year 7 and verify upgraded Python analysis for Year 7
         assertEquals(200, post(teacherA, "/api/sample-data?year=" + enc("Year 7"), null).statusCode());
         var y7Analysis = get(teacherA, "/api/analysis?year=" + enc("Year 7"));
         assertEquals(200, y7Analysis.statusCode());
         assertTrue(y7Analysis.body().contains("Social Studies"));
         assertTrue(y7Analysis.body().contains("Aisha Nakato"));
+        assertTrue(y7Analysis.body().contains("\"passRate\": 80.0"));
+        assertTrue(y7Analysis.body().contains("\"medianAverage\":"));
+        assertTrue(y7Analysis.body().contains("\"topPerformers\":"));
+        assertTrue(y7Analysis.body().contains("\"below50\":"));
 
         // 8. Delete student from Year 4 -> removed from both students & marks tables
         assertEquals(200, delete(teacherA, "/api/learners/Y4-001?year=" + enc("Year 4")).statusCode());

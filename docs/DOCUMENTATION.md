@@ -150,7 +150,12 @@ Returns ranked `LearnerResult` objects for the specified Year, ordered by descen
 Returns a single `LearnerResult` or `404 Not Found`.
 
 ### `GET /api/analysis?year=Year 1`
-Runs `analytics/analyze.py --stdin` on the specified Year's results and returns `summary`, `subjects`, and `learners` (with personalised comments).
+Runs `analytics/analyze.py --stdin` on the specified Year's results and returns:
+- `summary`: `learners`, `classAverage`, `medianAverage`, `passedCount`, `passRate`, `hardestSubject`, `easiestSubject`, `gradeCounts`, `topPerformers`, and `needsAttention`
+- `subjects`: per-subject `average`, `highest`, `lowest`, `passRate`, and `below50`
+- `learners`: per-learner `strongest`, `weakest`, `strongestSubjects`, `weakestSubjects`, and tie-aware/single-learner-aware `comment`
+
+`analytics/analyze.py` also supports `--file <path.json>` for standalone CLI testing.
 
 ---
 
