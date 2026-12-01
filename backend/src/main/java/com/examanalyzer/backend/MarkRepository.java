@@ -9,8 +9,14 @@ public interface MarkRepository extends JpaRepository<MarkEntity, Long> {
 
     List<MarkEntity> findByOwnerEmail(String ownerEmail);
 
-    long countByOwnerEmail(String ownerEmail);
+    List<MarkEntity> findByOwnerEmailAndClassName(String ownerEmail, String className);
 
-    Optional<MarkEntity> findByOwnerEmailAndLearnerIdAndSubjectIgnoreCase(
-            String ownerEmail, String learnerId, String subject);
+    List<MarkEntity> findByOwnerEmailAndClassNameAndLearnerId(
+            String ownerEmail, String className, String learnerId);
+
+    Optional<MarkEntity> findByOwnerEmailAndClassNameAndLearnerIdAndSubjectIgnoreCase(
+            String ownerEmail, String className, String learnerId, String subject);
+
+    void deleteByOwnerEmailAndClassNameAndLearnerId(
+            String ownerEmail, String className, String learnerId);
 }

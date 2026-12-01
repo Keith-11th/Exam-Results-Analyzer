@@ -1,27 +1,26 @@
 # Exam Results Analyzer
 
-A full-stack web application that helps teachers turn raw exam marks into class rankings, grades, class insights, and written learner comments. Built to replace hours of manual marking summaries.
+A full-stack web application that helps class teachers turn raw exam marks into class rankings, grades, class insights, and written learner comments. Built to replace hours of manual marking summaries.
 
 It combines three languages, each with a clear job:
 
 | Part | Technology | What it does |
 |------|-----------|--------------|
-| `backend/` | Java 17, Spring Boot 4, Spring Security, JPA + H2 | Handles teacher accounts and session auth, persists marks to disk, calculates totals, averages, grades and class positions, and exposes a REST API |
-| `frontend/` | React 19, Vite | Teacher login/registration, mark entry form, ranked class table, individual printable reports, and class insights |
-| `analytics/` | Python 3 (stdlib only) | Analyses the signed-in teacher's class results via `--stdin` and writes a personalised comment for each learner |
+| `backend/` | Java 17, Spring Boot 4, Spring Security, JPA + H2 | Handles teacher accounts and session auth, enforces Year 1–Year 7 and the 4 compulsory subjects, persists marks to disk, calculates totals, averages, grades and class positions, and exposes a REST API |
+| `frontend/` | React 19, Vite | Professional teacher login/registration, Year 1–Year 7 switcher, organized 4-subject student entry form, ranked class table, individual printable reports, and class insights |
+| `analytics/` | Python 3 (stdlib only) | Analyses each Year's class results via `--stdin` and writes a personalised comment for each learner |
 
 For deep technical details (architecture diagram, database schema, security flow, full API contracts, and deployment checklist), see [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## Features
 
-- **Teacher accounts & data isolation** — Register, sign in, and log out with BCrypt-hashed passwords and HTTP session cookies; each teacher only sees and manages their own learners' marks
-- **Persistent storage** — Marks and teacher accounts are stored in an H2 file-backed database (`backend/data/examdb.mv.db`), so data survives backend restarts
-- **Add or update marks** — Enter or update a learner's mark for any subject with validation (`0` to `100`)
-- **One-click sample data** — New teacher accounts can load 5 sample learners to explore the app immediately
-- **Automatic ranking & grading** — Totals, averages, grades (`A` to `F`), and tied class positions are calculated automatically
-- **Individual printable reports** — Click any learner in the ranking table to view subject score bars, personalised comment, and print straight from the browser
-- **Class insights** — Class average, hardest and easiest subject, subject average bars, grade spread, and learners needing attention (average below 50%)
-- **Auto-written learner comments** — Highlights strongest and weakest subjects, compares against the class average, and recommends next steps
+- **Teacher accounts & data isolation** — Register, sign in, and log out with BCrypt-hashed passwords and HTTP session cookies; each teacher only sees and manages their own students
+- **Separate rosters for Year 1 to Year 7** — Switch between `Year 1` through `Year 7` using the Class Year dropdown; each year has its own independent students, rankings, class insights, and reports
+- **4 compulsory subjects** — Every student is evaluated across **Mathematics**, **English**, **Social Studies**, and **Science** (each scored `0` to `100`, total out of `400`)
+- **Automatic Student IDs & organized input** — Enter a student's full name and 4 subject scores in one form with real-time Total, Average, and Grade preview; Student IDs (`Y1-001`, `Y2-001`, ...) are assigned automatically
+- **Persistent database storage** — Teacher accounts (`users`), student records (`students`), and marks (`marks`) are persisted in an H2 file-backed database (`backend/data/examdb.mv.db`), surviving restarts
+- **Individual printable reports** — Click any student row to open their report card with subject score bars, personalised comment, and browser print layout
+- **Class insights** — Per-year class average, hardest and easiest subject, compulsory subject averages, grade spread, and learners needing attention (average below 50%)
 
 ## Project structure
 
@@ -35,21 +34,23 @@ exam-results-analyzer/
 │       ├── main/java/com/examanalyzer/backend/
 │       │   ├── AuthController.java       Register, login, session check, logout
 │       │   ├── SecurityConfig.java       Spring Security & BCrypt setup
-│       │   ├── ResultsController.java    Marks, sample data, results & analysis API
-│       │   ├── ResultsService.java       Totals, averages, grades, ranking & seeding
+│       │   ├── ResultsController.java    Years, learners, marks, results & analysis API
+│       │   ├── ResultsService.java       Year 1–7 scoping, 4-subject validation, ranking & seeding
 │       │   ├── Mark.java / LearnerResult.java
 │       │   ├── MarkEntity.java / MarkRepository.java
 │       │   └── UserEntity.java / UserRepository.java
 │       ├── main/resources/application.properties
 │       └── test/java/com/examanalyzer/backend/
-│           └── BackendApplicationTests.java   End-to-end auth, isolation & Python tests
+│           └── BackendApplicationTests.java   End-to-end auth, year isolation & Python tests
 ├── docs/
 │   └── DOCUMENTATION.md           Detailed architecture, schema & API documentation
 ├── frontend/
 │   ├── vite.config.js             Dev server proxy (/api -> http://localhost:8080)
 │   └── src/
-│       ├── App.jsx                Login/Register UI, dashboard, insights & reports
-│       └── App.css                App styles and print layout
+│       ├── authConfig.js          Adjustable login layout, branding & feature copy
+│       ├── AuthPage.jsx / .css    Split-screen teacher login & registration UI
+│       ├── App.jsx / .css         Year 1–7 dashboard, 4-subject form, rankings & reports
+│       └── index.css              Central CSS theme variables
 └── README.md
 ```
 
@@ -94,12 +95,13 @@ Open `http://localhost:5173` in your browser. Vite proxies all `/api` requests t
 **4. Get started in the app**
 
 1. Click **Create account** to register a teacher account (passwords must be at least 8 characters).
-2. Add your first marks using the form, or click **Load sample data** to populate 5 sample learners.
-3. Click any learner row to open and print their individual report.
+2. Pick a school year (`Year 1` through `Year 7`) in the top Year bar.
+3. Add a student with their 4 compulsory subject scores (`Mathematics`, `English`, `Social Studies`, `Science`), or click **Load sample students** for that Year.
+4. Click any student row to view and print their individual report card.
 
 ## Running tests & checks
 
-**Backend integration tests** (runs against an isolated in-memory H2 database and tests auth, teacher isolation, mark validation, and Python analysis):
+**Backend integration tests** (runs against an isolated in-memory H2 database and tests auth, Year 1–7 isolation, 4 compulsory subjects, teacher isolation, and Python analysis):
 
 ```bash
 cd backend
@@ -127,33 +129,40 @@ All endpoints except `/api/auth/register`, `/api/auth/login`, and `/api/auth/log
 | `GET` | `/api/auth/me` | Return the signed-in teacher's `{ name, email }` (`401` if not signed in) |
 | `POST` | `/api/auth/logout` | Invalidate the current session |
 
-### Marks, results & analysis
+### Years, students, results & analysis
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/marks` | Add or update one mark for the signed-in teacher (`score` must be `0`–`100`) |
-| `POST` | `/api/sample-data` | Load 5 sample learners (15 marks) into the signed-in teacher's account |
-| `GET` | `/api/results` | All learners for the signed-in teacher with total, average, grade, and position |
-| `GET` | `/api/results/{id}` | One learner's report (`404` if not found for this teacher) |
-| `GET` | `/api/analysis` | Class insights and learner comments generated by `analytics/analyze.py` |
+| `GET` | `/api/years` | Return student counts for `Year 1` through `Year 7` |
+| `POST` | `/api/learners` | Add or update a student in a Year with all 4 compulsory subject scores (`0`–`100`) |
+| `DELETE` | `/api/learners/{id}?year=Year 1` | Remove a student from the specified Year |
+| `POST` | `/api/marks` | Add or update a single compulsory subject mark (`Year 1`–`Year 7`, `0`–`100`) |
+| `POST` | `/api/sample-data?year=Year 1` | Load 5 sample students (4 subjects each) into the specified Year |
+| `GET` | `/api/results?year=Year 1` | Ranked students for the specified Year (total `/400`, average, grade, position) |
+| `GET` | `/api/results/{id}?year=Year 1` | One student's report in that Year (`404` if not found) |
+| `GET` | `/api/analysis?year=Year 1` | Per-year class insights and learner comments generated by `analytics/analyze.py` |
 
-Example body for `POST /api/marks`:
+Example body for `POST /api/learners`:
 
 ```json
 {
-  "learnerId": "L006",
+  "learnerId": "Y1-006",
   "name": "Grace Atim",
-  "className": "Grade 7",
-  "subject": "Math",
-  "score": 74
+  "className": "Year 1",
+  "scores": {
+    "Mathematics": 78,
+    "English": 82,
+    "Social Studies": 75,
+    "Science": 88
+  }
 }
 ```
 
 ## How the three parts connect
 
 1. The React app sends requests to `/api/...`, which Vite forwards to the Spring Boot API at `http://localhost:8080` along with the session cookie.
-2. Spring Security authenticates the session and scopes every database query to the logged-in teacher's email.
-3. When `/api/analysis` is requested, Java serializes the signed-in teacher's computed results to JSON and pipes them to `analytics/analyze.py --stdin`.
+2. Spring Security authenticates the session and scopes every database query to the logged-in teacher's email and selected Year (`Year 1`–`Year 7`).
+3. When `/api/analysis?year=...` is requested, Java serializes that Year's computed results to JSON and pipes them to `analytics/analyze.py --stdin`.
 4. Python computes class statistics and personalised comments and writes JSON to stdout.
 5. Java returns that JSON directly to React for rendering.
 
@@ -172,19 +181,23 @@ If `python` is not recognised on your machine, change the `PYTHON` constant in `
 
 The scale lives in `gradeFor` in `ResultsService.java` and can be adjusted to match any school's grading policy.
 
+## Customizing the UI
+
+- Edit `frontend/src/authConfig.js` to adjust login layout (`"split"` or `"centered"`), app title, badge, and feature bullets.
+- Edit the `:root` CSS variables at the top of `frontend/src/index.css` to update brand colors, hero gradients, and border radii across the entire app.
+
 ## Known limitations
 
-- Positions are ranked by total marks across subjects (learners with different numbers of recorded subjects are still ordered by total)
-- H2 embedded file database is ideal for local or single-server use, but production multi-instance deployments should switch to PostgreSQL or MySQL
+- H2 embedded file database is ideal for local or single-server use; multi-instance cloud deployments should switch to PostgreSQL or MySQL
 - No password reset / email verification flow yet
+- Single term per Year (multi-term history can be added in a future update)
 
 ## Ideas for the future
 
-- Upload marks in bulk from a CSV file
-- Delete or edit learner profiles and individual subject marks inline
-- Per-class filtering and multiple academic terms
+- Upload a Year's marks in bulk from a CSV file
+- Multiple academic terms (Term 1, Term 2, Term 3) with progress comparisons
 - Export full class summaries as PDF or Excel
-- Switch database configuration to PostgreSQL for cloud deployment
+- Cloud deployment (frontend on Cloudflare Pages / Vercel + Dockerized backend with PostgreSQL)
 
 ## Author
 

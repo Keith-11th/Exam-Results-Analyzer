@@ -1,21 +1,52 @@
 import { useEffect, useState } from "react";
+import AuthPage from "./AuthPage";
 import "./App.css";
 
 const API = "/api";
 
-const emptyForm = {
-  learnerId: "",
-  name: "",
-  className: "Grade 7",
-  subject: "",
-  score: "",
-};
+const YEARS = [
+  "Year 1",
+  "Year 2",
+  "Year 3",
+  "Year 4",
+  "Year 5",
+  "Year 6",
+  "Year 7",
+];
+
+const SUBJECTS = [
+  { key: "Mathematics", short: "Math" },
+  { key: "English", short: "Eng" },
+  { key: "Social Studies", short: "SST" },
+  { key: "Science", short: "Sci" },
+];
+
+function emptyStudentForm() {
+  return {
+    name: "",
+    scores: {
+      Mathematics: "",
+      English: "",
+      "Social Studies": "",
+      Science: "",
+    },
+  };
+}
 
 const emptyAuth = {
   name: "",
   email: "",
   password: "",
 };
+
+function previewGrade(avg) {
+  if (avg >= 80) return "A";
+  if (avg >= 70) return "B";
+  if (avg >= 60) return "C";
+  if (avg >= 50) return "D";
+  if (avg >= 40) return "E";
+  return "F";
+}
 
 export default function App() {
   const [user, setUser] = useState(undefined);
@@ -24,33 +55,53 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
+  const [activeYear, setActiveYear] = useState("Year 1");
+  const [yearCounts, setYearCounts] = useState({});
   const [results, setResults] = useState([]);
   const [analysis, setAnalysis] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
-  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyStudentForm);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
 
   function expireSession() {
     setUser(null);
     setResults([]);
     setAnalysis(null);
+    setYearCounts({});
     setSelectedId(null);
+    setEditingId(null);
+    setNotice("");
     setAuthError("Your session expired. Please sign in again.");
   }
 
-  async function loadResults() {
+  async function loadYearData(year) {
+    const query = encodeURIComponent(year);
     try {
-      const res = await fetch(`${API}/results`);
-      if (res.status === 401) {
+      const [resultsRes, yearsRes] = await Promise.all([
+        fetch(`${API}/results?year=${query}`),
+        fetch(`${API}/years`),
+      ]);
+      if (resultsRes.status === 401 || yearsRes.status === 401) {
         expireSession();
         return;
       }
-      if (!res.ok) {
+      if (!resultsRes.ok) {
         setError("Could not load results from the server.");
         return;
       }
-      setResults(await res.json());
+      setResults(await resultsRes.json());
+      if (yearsRes.ok) {
+        const list = await yearsRes.json();
+        const counts = {};
+        for (const item of list) {
+          counts[item.year] = item.learners;
+        }
+        setYearCounts(counts);
+      }
       setError("");
     } catch {
       setError("Cannot reach the backend. Is it running on port 8080?");
@@ -58,8 +109,8 @@ export default function App() {
     }
 
     try {
-      const res = await fetch(`${API}/analysis`);
-      setAnalysis(res.ok ? await res.json() : null);
+      const analysisRes = await fetch(`${API}/analysis?year=${query}`);
+      setAnalysis(analysisRes.ok ? await analysisRes.json() : null);
     } catch {
       setAnalysis(null);
     }
@@ -76,15 +127,31 @@ export default function App() {
           if (!active) return;
           setUser(me);
           setAuthError("");
-          const resultsRes = await fetch(`${API}/results`);
+          const query = encodeURIComponent("Year 1");
+          const [resultsRes, yearsRes] = await Promise.all([
+            fetch(`${API}/results?year=${query}`),
+            fetch(`${API}/years`),
+          ]);
           if (!active) return;
           if (resultsRes.ok) {
             setResults(await resultsRes.json());
             setError("");
           }
-          const analysisRes = await fetch(`${API}/analysis`).catch(() => null);
+          if (yearsRes.ok) {
+            const list = await yearsRes.json();
+            const counts = {};
+            for (const item of list) {
+              counts[item.year] = item.learners;
+            }
+            setYearCounts(counts);
+          }
+          const analysisRes = await fetch(`${API}/analysis?year=${query}`).catch(
+            () => null
+          );
           if (!active) return;
-          setAnalysis(analysisRes && analysisRes.ok ? await analysisRes.json() : null);
+          setAnalysis(
+            analysisRes && analysisRes.ok ? await analysisRes.json() : null
+          );
         } else {
           setUser(null);
         }
@@ -99,6 +166,17 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  function handleYearSwitch(year) {
+    if (year === activeYear) return;
+    setActiveYear(year);
+    setSelectedId(null);
+    setEditingId(null);
+    setForm(emptyStudentForm());
+    setError("");
+    setNotice("");
+    loadYearData(year);
+  }
 
   function handleAuthChange(e) {
     setAuthForm({ ...authForm, [e.target.name]: e.target.value });
@@ -127,9 +205,13 @@ export default function App() {
       }
       setUser(data);
       setAuthForm(emptyAuth);
+      setActiveYear("Year 1");
       setSelectedId(null);
+      setEditingId(null);
+      setForm(emptyStudentForm());
       setError("");
-      loadResults();
+      setNotice("");
+      loadYearData("Year 1");
     } catch {
       setAuthError("Cannot reach the backend. Is it running on port 8080?");
     } finally {
@@ -146,50 +228,159 @@ export default function App() {
     setUser(null);
     setResults([]);
     setAnalysis(null);
+    setYearCounts({});
     setSelectedId(null);
+    setEditingId(null);
+    setForm(emptyStudentForm());
     setError("");
+    setNotice("");
     setAuthError("");
   }
 
-  function handleChange(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  function handleNameChange(e) {
+    setForm({ ...form, name: e.target.value });
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    const score = Number(form.score);
-    if (score < 0 || score > 100 || Number.isNaN(score)) {
-      setError("Score must be a number between 0 and 100.");
-      return;
-    }
+  function handleScoreChange(subjectKey, value) {
+    setForm({
+      ...form,
+      scores: {
+        ...form.scores,
+        [subjectKey]: value,
+      },
+    });
+  }
+
+  function handleEditStudent(student, e) {
+    e.stopPropagation();
+    setEditingId(student.learnerId);
+    setForm({
+      name: student.name,
+      scores: {
+        Mathematics:
+          student.subjects.Mathematics !== undefined
+            ? String(student.subjects.Mathematics)
+            : "",
+        English:
+          student.subjects.English !== undefined
+            ? String(student.subjects.English)
+            : "",
+        "Social Studies":
+          student.subjects["Social Studies"] !== undefined
+            ? String(student.subjects["Social Studies"])
+            : "",
+        Science:
+          student.subjects.Science !== undefined
+            ? String(student.subjects.Science)
+            : "",
+      },
+    });
+    setError("");
+    setNotice("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleCancelEdit() {
+    setEditingId(null);
+    setForm(emptyStudentForm());
+    setError("");
+  }
+
+  async function handleDeleteStudent(student, e) {
+    e.stopPropagation();
+    setError("");
+    setNotice("");
     try {
-      const res = await fetch(`${API}/marks`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, score }),
-      });
+      const res = await fetch(
+        `${API}/learners/${encodeURIComponent(student.learnerId)}?year=${encodeURIComponent(activeYear)}`,
+        { method: "DELETE" }
+      );
       if (res.status === 401) {
         expireSession();
         return;
       }
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error || "Could not save the mark.");
+        setError("Could not remove the student.");
         return;
       }
-      setForm({ ...emptyForm, className: form.className });
-      setError("");
-      loadResults();
+      if (selectedId === student.learnerId) setSelectedId(null);
+      if (editingId === student.learnerId) handleCancelEdit();
+      setNotice(`Removed ${student.name} (${student.learnerId}) from ${activeYear}.`);
+      await loadYearData(activeYear);
     } catch {
-      setError("Could not save the mark.");
+      setError("Could not remove the student.");
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const numericScores = {};
+    for (const subj of SUBJECTS) {
+      const raw = form.scores[subj.key];
+      const num = Number(raw);
+      if (raw === "" || Number.isNaN(num) || num < 0 || num > 100) {
+        setError(`${subj.key} score must be a number between 0 and 100.`);
+        return;
+      }
+      numericScores[subj.key] = num;
+    }
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const payload = {
+        name: form.name.trim(),
+        className: activeYear,
+        scores: numericScores,
+      };
+      if (editingId) {
+        payload.learnerId = editingId;
+      }
+
+      const res = await fetch(`${API}/learners`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) {
+        expireSession();
+        return;
+      }
+      if (res.status === 404) {
+        setError(
+          "Backend endpoint not found. Please restart the Spring Boot backend (mvnw spring-boot:run) so it loads the latest updates."
+        );
+        return;
+      }
+      const saved = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(saved.error || "Could not save the student marks.");
+        return;
+      }
+      const action = editingId ? "Updated" : "Saved";
+      setNotice(
+        `${action} ${saved.name || form.name.trim()} in ${activeYear} (ID: ${saved.learnerId || editingId}).`
+      );
+      setForm(emptyStudentForm());
+      setEditingId(null);
+      await loadYearData(activeYear);
+    } catch {
+      setError("Could not save the student marks.");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleLoadSampleData() {
     setSeeding(true);
     setError("");
+    setNotice("");
     try {
-      const res = await fetch(`${API}/sample-data`, { method: "POST" });
+      const res = await fetch(
+        `${API}/sample-data?year=${encodeURIComponent(activeYear)}`,
+        { method: "POST" }
+      );
       if (res.status === 401) {
         expireSession();
         return;
@@ -198,7 +389,8 @@ export default function App() {
         setError("Could not load sample data.");
         return;
       }
-      await loadResults();
+      setNotice(`Loaded 5 sample students into ${activeYear}.`);
+      await loadYearData(activeYear);
     } catch {
       setError("Could not load sample data.");
     } finally {
@@ -208,98 +400,44 @@ export default function App() {
 
   if (user === undefined) {
     return (
-      <div className="app">
-        <header>
-          <h1>Exam Results Analyzer</h1>
-          <p>Checking your session...</p>
-        </header>
+      <div className="session-loading">
+        <div className="session-spinner" aria-hidden="true" />
+        <span>Checking your session...</span>
       </div>
     );
   }
 
   if (user === null) {
     return (
-      <div className="app auth-wrapper">
-        <header className="auth-header">
-          <h1>Exam Results Analyzer</h1>
-          <p>Sign in to manage your class marks, rankings and learner reports.</p>
-        </header>
-
-        <section className="card auth-card">
-          <div className="auth-tabs">
-            <button
-              type="button"
-              className={authMode === "login" ? "tab active" : "tab"}
-              onClick={() => switchAuthMode("login")}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              className={authMode === "register" ? "tab active" : "tab"}
-              onClick={() => switchAuthMode("register")}
-            >
-              Create account
-            </button>
-          </div>
-
-          {authError && <div className="error">{authError}</div>}
-
-          <form onSubmit={handleAuthSubmit} className="auth-form">
-            {authMode === "register" && (
-              <label>
-                <span>Full name</span>
-                <input
-                  name="name"
-                  placeholder="e.g. Keith Kirabo"
-                  value={authForm.name}
-                  onChange={handleAuthChange}
-                  required
-                />
-              </label>
-            )}
-            <label>
-              <span>Email</span>
-              <input
-                name="email"
-                type="email"
-                placeholder="teacher@school.edu"
-                value={authForm.email}
-                onChange={handleAuthChange}
-                required
-              />
-            </label>
-            <label>
-              <span>Password</span>
-              <input
-                name="password"
-                type="password"
-                placeholder={
-                  authMode === "register"
-                    ? "At least 8 characters"
-                    : "Enter your password"
-                }
-                minLength={authMode === "register" ? 8 : undefined}
-                value={authForm.password}
-                onChange={handleAuthChange}
-                required
-              />
-            </label>
-            <button type="submit" disabled={authBusy}>
-              {authBusy
-                ? authMode === "register"
-                  ? "Creating account..."
-                  : "Signing in..."
-                : authMode === "register"
-                  ? "Create account"
-                  : "Sign in"}
-            </button>
-          </form>
-        </section>
-      </div>
+      <AuthPage
+        mode={authMode}
+        form={authForm}
+        error={authError}
+        busy={authBusy}
+        onModeChange={switchAuthMode}
+        onChange={handleAuthChange}
+        onSubmit={handleAuthSubmit}
+      />
     );
   }
 
+  const allScoresValid = SUBJECTS.every((s) => {
+    const raw = form.scores[s.key];
+    const num = Number(raw);
+    return raw !== "" && !Number.isNaN(num) && num >= 0 && num <= 100;
+  });
+  const liveTotal = allScoresValid
+    ? SUBJECTS.reduce((sum, s) => sum + Number(form.scores[s.key]), 0)
+    : null;
+  const liveAvg =
+    liveTotal !== null
+      ? Math.round((liveTotal / SUBJECTS.length) * 10) / 10
+      : null;
+
+  const totalAcrossAllYears = YEARS.reduce(
+    (sum, y) => sum + (yearCounts[y] ?? 0),
+    0
+  );
   const selected = results.find((r) => r.learnerId === selectedId);
   const comment = analysis?.learners.find(
     (l) => l.learnerId === selectedId
@@ -311,7 +449,10 @@ export default function App() {
       <header className="header-bar">
         <div>
           <h1>Exam Results Analyzer</h1>
-          <p>Enter marks, see class rankings and individual reports.</p>
+          <p>
+            Manage separate student rosters for Year 1 to Year 7 across the 4
+            compulsory subjects.
+          </p>
         </div>
         <div className="user-bar">
           <div className="user-meta">
@@ -328,61 +469,146 @@ export default function App() {
         </div>
       </header>
 
+      <section className="year-toolbar" aria-label="Select school year">
+        <div className="year-select-group">
+          <label htmlFor="year-select">Class Year</label>
+          <select
+            id="year-select"
+            className="year-dropdown"
+            value={activeYear}
+            onChange={(e) => handleYearSwitch(e.target.value)}
+            disabled={Boolean(editingId)}
+          >
+            {YEARS.map((year) => {
+              const count = yearCounts[year] ?? 0;
+              return (
+                <option key={year} value={year}>
+                  {year} ({count} {count === 1 ? "student" : "students"})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+        <div className="year-stats-bar">
+          <span className="year-pill">{activeYear}</span>
+          <span className="year-total-meta">
+            {results.length} {results.length === 1 ? "student" : "students"} in{" "}
+            {activeYear} · {totalAcrossAllYears} total across all years
+          </span>
+        </div>
+      </section>
+
       {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
 
       <section className="card">
-        <h2>Add or update a mark</h2>
-        <form onSubmit={handleSubmit} className="form">
-          <input
-            name="learnerId"
-            placeholder="Learner ID (e.g. L006)"
-            value={form.learnerId}
-            onChange={handleChange}
-            required
-          />
-          <input
-            name="name"
-            placeholder="Learner name"
-            value={form.name}
-            onChange={handleChange}
-            required
-          />
-          <input
-            name="className"
-            placeholder="Class"
-            value={form.className}
-            onChange={handleChange}
-            required
-          />
-          <input
-            name="subject"
-            placeholder="Subject"
-            value={form.subject}
-            onChange={handleChange}
-            required
-          />
-          <input
-            name="score"
-            type="number"
-            min="0"
-            max="100"
-            step="any"
-            placeholder="Score /100"
-            value={form.score}
-            onChange={handleChange}
-            required
-          />
-          <button type="submit">Save mark</button>
+        <div className="section-head">
+          <div>
+            <h2>
+              {editingId
+                ? `Edit student marks — ${activeYear}`
+                : `Add student to ${activeYear}`}
+            </h2>
+            <p className="hint">
+              Student IDs are assigned automatically and saved to your database.
+            </p>
+          </div>
+          <span className="id-badge">
+            {editingId ? `Editing ID: ${editingId}` : "ID: Auto-assigned"}
+          </span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="student-form">
+          <div className="form-group-title">1. Student details</div>
+          <div className="student-meta-single">
+            <label className="form-field">
+              <span>Student full name</span>
+              <input
+                name="name"
+                placeholder="e.g. Aisha Nakato"
+                value={form.name}
+                onChange={handleNameChange}
+                required
+              />
+            </label>
+          </div>
+
+          <div className="form-group-title">
+            2. Compulsory subject marks (out of 100)
+          </div>
+          <div className="subjects-grid">
+            {SUBJECTS.map((subj) => (
+              <label key={subj.key} className="subject-box">
+                <span>{subj.key}</span>
+                <div className="score-input-wrap">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    placeholder="0–100"
+                    value={form.scores[subj.key]}
+                    onChange={(e) =>
+                      handleScoreChange(subj.key, e.target.value)
+                    }
+                    required
+                  />
+                  <span className="score-suffix">/100</span>
+                </div>
+              </label>
+            ))}
+          </div>
+
+          <div className="form-footer">
+            <div className="live-preview">
+              {liveTotal !== null ? (
+                <>
+                  <span>
+                    Total: <strong>{liveTotal} / 400</strong>
+                  </span>
+                  <span>
+                    Average: <strong>{liveAvg}%</strong>
+                  </span>
+                  <span className={`grade grade-${previewGrade(liveAvg)}`}>
+                    Grade {previewGrade(liveAvg)}
+                  </span>
+                </>
+              ) : (
+                <span className="hint">
+                  Enter all 4 subject scores to preview total, average and
+                  grade.
+                </span>
+              )}
+            </div>
+            <div className="form-actions">
+              {editingId && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleCancelEdit}
+                >
+                  Cancel edit
+                </button>
+              )}
+              <button type="submit" disabled={saving}>
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Update student marks"
+                    : `Save to ${activeYear}`}
+              </button>
+            </div>
+          </div>
         </form>
       </section>
 
       {summary && summary.learners > 0 && (
         <section className="card">
-          <h2>Class insights</h2>
+          <h2>Class insights — {activeYear}</h2>
           <div className="stats">
             <div className="stat">
-              <span>Class average</span>
-              <strong>{summary.classAverage}</strong>
+              <span>{activeYear} average</span>
+              <strong>{summary.classAverage}%</strong>
             </div>
             <div className="stat">
               <span>Hardest subject</span>
@@ -394,16 +620,22 @@ export default function App() {
             </div>
           </div>
 
-          <h3>Subject averages</h3>
-          {Object.entries(analysis.subjects).map(([subject, s]) => (
-            <div key={subject} className="bar-row">
-              <span className="bar-label">{subject}</span>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${s.average}%` }} />
+          <h3>Compulsory subject averages</h3>
+          {SUBJECTS.filter((s) => analysis.subjects[s.key]).map((subj) => {
+            const stat = analysis.subjects[subj.key];
+            return (
+              <div key={subj.key} className="bar-row">
+                <span className="bar-label">{subj.key}</span>
+                <div className="bar-track">
+                  <div
+                    className="bar-fill"
+                    style={{ width: `${stat.average}%` }}
+                  />
+                </div>
+                <span className="bar-score">{stat.average}</span>
               </div>
-              <span className="bar-score">{s.average}</span>
-            </div>
-          ))}
+            );
+          })}
 
           <h3>Grade spread</h3>
           <div className="grade-spread">
@@ -418,7 +650,9 @@ export default function App() {
 
           <h3>Needs attention</h3>
           {summary.needsAttention.length === 0 ? (
-            <p className="hint">No learner is below 50% average.</p>
+            <p className="hint">
+              No learner in {activeYear} is below 50% average.
+            </p>
           ) : (
             <ul className="attention">
               {summary.needsAttention.map((n) => (
@@ -431,7 +665,7 @@ export default function App() {
 
       <section className="card">
         <div className="section-head">
-          <h2>Class ranking</h2>
+          <h2>{activeYear} class ranking</h2>
           {results.length === 0 && (
             <button
               type="button"
@@ -439,72 +673,123 @@ export default function App() {
               onClick={handleLoadSampleData}
               disabled={seeding}
             >
-              {seeding ? "Loading..." : "Load sample data"}
+              {seeding
+                ? "Loading..."
+                : `Load sample students for ${activeYear}`}
             </button>
           )}
         </div>
 
         {results.length === 0 ? (
           <p className="hint">
-            No marks recorded yet. Add your first mark above or load sample
-            learners to try out the analyzer.
+            No students recorded in {activeYear} yet. Add a student using the
+            form above or load sample students to preview rankings and reports.
           </p>
         ) : (
           <>
-            <table>
-              <thead>
-                <tr>
-                  <th>Pos</th>
-                  <th>Name</th>
-                  <th>Class</th>
-                  <th>Total</th>
-                  <th>Average</th>
-                  <th>Grade</th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((r) => (
-                  <tr
-                    key={r.learnerId}
-                    className={r.learnerId === selectedId ? "active" : ""}
-                    onClick={() => setSelectedId(r.learnerId)}
-                  >
-                    <td>{r.position}</td>
-                    <td>{r.name}</td>
-                    <td>{r.className}</td>
-                    <td>{r.total}</td>
-                    <td>{r.average}</td>
-                    <td>
-                      <span className={`grade grade-${r.grade}`}>
-                        {r.grade}
-                      </span>
-                    </td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pos</th>
+                    <th>ID</th>
+                    <th>Name</th>
+                    {SUBJECTS.map((s) => (
+                      <th key={s.key} title={s.key}>
+                        {s.short}
+                      </th>
+                    ))}
+                    <th>Total</th>
+                    <th>Avg</th>
+                    <th>Grade</th>
+                    <th className="table-actions-col">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="hint">Click a row to open that learner's report.</p>
+                </thead>
+                <tbody>
+                  {results.map((r) => (
+                    <tr
+                      key={r.learnerId}
+                      className={r.learnerId === selectedId ? "active" : ""}
+                      onClick={() => setSelectedId(r.learnerId)}
+                    >
+                      <td>{r.position}</td>
+                      <td className="mono">{r.learnerId}</td>
+                      <td>
+                        <strong>{r.name}</strong>
+                      </td>
+                      {SUBJECTS.map((s) => (
+                        <td key={s.key}>
+                          {r.subjects[s.key] !== undefined
+                            ? r.subjects[s.key]
+                            : "—"}
+                        </td>
+                      ))}
+                      <td>{r.total}</td>
+                      <td>{r.average}%</td>
+                      <td>
+                        <span className={`grade grade-${r.grade}`}>
+                          {r.grade}
+                        </span>
+                      </td>
+                      <td className="table-actions">
+                        <button
+                          type="button"
+                          className="btn-small"
+                          onClick={(e) => handleEditStudent(r, e)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-small btn-danger-soft"
+                          onClick={(e) => handleDeleteStudent(r, e)}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="hint">
+              Click any student row to open their individual report card.
+            </p>
           </>
         )}
       </section>
 
       {selected && (
         <section className="card report">
-          <h2>Report: {selected.name}</h2>
+          <div className="section-head">
+            <h2>
+              Report Card: {selected.name} ({selected.className})
+            </h2>
+            <span className="mono">{selected.learnerId}</span>
+          </div>
           <p>
             Position <strong>{selected.position}</strong> of {results.length}
-            {" · "}Average <strong>{selected.average}</strong>
+            {" · "}Total <strong>{selected.total} / 400</strong>
+            {" · "}Average <strong>{selected.average}%</strong>
             {" · "}Grade <strong>{selected.grade}</strong>
           </p>
-          {Object.entries(selected.subjects).map(([subject, score]) => (
-            <div key={subject} className="bar-row">
-              <span className="bar-label">{subject}</span>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${score}%` }} />
-              </div>
-              <span className="bar-score">{score}</span>
-            </div>
-          ))}
+          {SUBJECTS.filter((s) => selected.subjects[s.key] !== undefined).map(
+            (subj) => {
+              const score = selected.subjects[subj.key];
+              return (
+                <div key={subj.key} className="bar-row">
+                  <span className="bar-label">{subj.key}</span>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${score}%` }}
+                    />
+                  </div>
+                  <span className="bar-score">{score}</span>
+                </div>
+              );
+            }
+          )}
           {comment && <p className="comment">{comment}</p>}
           <button className="print" onClick={() => window.print()}>
             Print report
