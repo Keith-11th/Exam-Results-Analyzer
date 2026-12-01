@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: exam-results-analyzer
+    runtime: docker
+    plan: free
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_ADMIN_EMAIL
+        value: admin@school.edu
+      - key: APP_ADMIN_NAME
+        value: School Admin
+      - key: APP_DEFAULT_OTP
+        sync: false

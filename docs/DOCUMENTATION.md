@@ -49,9 +49,11 @@ The backend uses Spring Data JPA with Hibernate (`spring.jpa.hibernate.ddl-auto=
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | `id` | `BIGINT` | Primary key, auto-increment | Internal user ID |
-| `email` | `VARCHAR` | `UNIQUE`, `NOT NULL` | Teacher's email (lowercased & trimmed), used as principal & mark owner key |
-| `name` | `VARCHAR` | | Teacher's display name |
-| `password_hash` | `VARCHAR` | | BCrypt password hash |
+| `email` | `VARCHAR` | `UNIQUE`, `NOT NULL` | Teacher's email (lowercased & trimmed), used as principal & owner key |
+| `name` | `VARCHAR` | | Display name |
+| `password_hash` | `VARCHAR` | | BCrypt hash of personal password or temporary OTP |
+| `role` | `VARCHAR` | Default `TEACHER` | `ADMIN` (School Admin) or `TEACHER` |
+| `must_change_password` | `BOOLEAN` | Default `false` | `true` for default/reset OTP accounts; blocks API access (`403`) until password is changed |
 
 ### `students` Table (`StudentEntity`)
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
+import ForcePasswordChange from "./ForcePasswordChange";
+import { AdminTeachersPanel, ChangePasswordPanel } from "./AccountPanels";
 import "./App.css";
 
 const API = "/api";
@@ -66,6 +68,10 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [teachersList, setTeachersList] = useState([]);
+  const [defaultOtp, setDefaultOtp] = useState("");
 
   function expireSession() {
     setUser(null);
@@ -127,6 +133,9 @@ export default function App() {
           if (!active) return;
           setUser(me);
           setAuthError("");
+          if (me.mustChangePassword) {
+            return;
+          }
           const query = encodeURIComponent("Year 1");
           const [resultsRes, yearsRes] = await Promise.all([
             fetch(`${API}/results?year=${query}`),
@@ -209,9 +218,13 @@ export default function App() {
       setSelectedId(null);
       setEditingId(null);
       setForm(emptyStudentForm());
+      setShowChangePassword(false);
+      setShowAdminPanel(false);
       setError("");
       setNotice("");
-      loadYearData("Year 1");
+      if (!data.mustChangePassword) {
+        loadYearData("Year 1");
+      }
     } catch {
       setAuthError("Cannot reach the backend. Is it running on port 8080?");
     } finally {
@@ -232,9 +245,44 @@ export default function App() {
     setSelectedId(null);
     setEditingId(null);
     setForm(emptyStudentForm());
+    setShowChangePassword(false);
+    setShowAdminPanel(false);
+    setTeachersList([]);
     setError("");
     setNotice("");
     setAuthError("");
+  }
+
+  async function loadTeachers() {
+    try {
+      const res = await fetch(`${API}/admin/teachers`);
+      if (res.status === 401) {
+        expireSession();
+        return;
+      }
+      if (res.ok) {
+        const data = await res.json();
+        setTeachersList(data.teachers || []);
+        setDefaultOtp(data.defaultOtp || "");
+      }
+    } catch {
+      setError("Could not load teacher accounts.");
+    }
+  }
+
+  function handleToggleAdminPanel() {
+    const next = !showAdminPanel;
+    setShowAdminPanel(next);
+    if (next) {
+      setShowChangePassword(false);
+      loadTeachers();
+    }
+  }
+
+  function handleForcePasswordComplete(updatedUser) {
+    setUser(updatedUser);
+    setNotice("Your personal password has been saved.");
+    loadYearData(activeYear);
   }
 
   function handleNameChange(e) {
@@ -421,6 +469,16 @@ export default function App() {
     );
   }
 
+  if (user.mustChangePassword) {
+    return (
+      <ForcePasswordChange
+        user={user}
+        onComplete={handleForcePasswordComplete}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
   const allScoresValid = SUBJECTS.every((s) => {
     const raw = form.scores[s.key];
     const num = Number(raw);
@@ -465,18 +523,61 @@ export default function App() {
         </div>
         <div className="user-bar">
           <div className="user-meta">
-            <strong>{user.name}</strong>
+            <strong>
+              {user.name}
+              {user.role === "ADMIN" && (
+                <span className="admin-badge">Admin</span>
+              )}
+            </strong>
             <span>{user.email}</span>
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={handleLogout}
-          >
-            Log out
-          </button>
+          <div className="user-actions">
+            {user.role === "ADMIN" && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={handleToggleAdminPanel}
+              >
+                {showAdminPanel ? "Hide Teachers" : "Manage Teachers"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setShowChangePassword((prev) => !prev);
+                setShowAdminPanel(false);
+              }}
+            >
+              Password
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleLogout}
+            >
+              Log out
+            </button>
+          </div>
         </div>
       </header>
+
+      {showAdminPanel && user.role === "ADMIN" && (
+        <AdminTeachersPanel
+          teachers={teachersList}
+          defaultOtp={defaultOtp}
+          currentUserEmail={user.email}
+          onReload={loadTeachers}
+          onClose={() => setShowAdminPanel(false)}
+        />
+      )}
+
+      {showChangePassword && (
+        <ChangePasswordPanel
+          onClose={() => setShowChangePassword(false)}
+          onSuccess={(msg) => setNotice(msg)}
+        />
+      )}
 
       <section className="year-toolbar" aria-label="Select school year">
         <div className="year-toolbar-top">

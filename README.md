@@ -10,11 +10,11 @@ It combines three languages, each with a clear job:
 | `frontend/` | React 19, Vite | Professional teacher login/registration, Year 1–Year 7 switcher, organized 4-subject student entry form, ranked class table, individual printable reports, and class insights |
 | `analytics/` | Python 3 (stdlib only) | Analyses each Year's class results via `--stdin` and writes a personalised comment for each learner |
 
-For deep technical details (architecture diagram, database schema, security flow, full API contracts, and deployment checklist), see [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
+For deep technical details (architecture diagram, database schema, security flow, and full API contracts), see [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md). For free cloud hosting on **Render + Neon PostgreSQL**, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Features
 
-- **Teacher accounts & data isolation** — Register, sign in, and log out with BCrypt-hashed passwords and HTTP session cookies; each teacher only sees and manages their own students
+- **Teacher accounts, Default OTPs & data isolation** — Includes a seeded School Admin account (`admin@school.edu` / default OTP `School@2026` locally) that can create teacher accounts or reset passwords with a default one-time password (OTP). Any account using a default OTP is blocked from accessing class data until the user sets their own private password on first login. All passwords are BCrypt-hashed and each teacher only sees their own students
 - **Separate rosters for Year 1 to Year 7** — Switch between `Year 1` through `Year 7` using the Class Year dropdown; each year has its own independent students, rankings, class insights, and reports
 - **4 compulsory subjects** — Every student is evaluated across **Mathematics**, **English**, **Social Studies**, and **Science** (each scored `0` to `100`, total out of `400`)
 - **Automatic Student IDs & organized input** — Enter a student's full name and 4 subject scores in one form with real-time Total, Average, and Grade preview; Student IDs (`Y1-001`, `Y2-001`, ...) are assigned automatically
@@ -120,14 +120,18 @@ npm run build
 
 All endpoints except `/api/auth/register`, `/api/auth/login`, and `/api/auth/logout` require an authenticated session cookie (`JSESSIONID`) and return `401 Unauthorized` if signed out.
 
-### Authentication
+### Authentication & Admin OTP Management
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/auth/register` | Create a teacher account and start a session (`400` if invalid, `409` if email exists) |
-| `POST` | `/api/auth/login` | Sign in with email and password (`401` on invalid credentials) |
-| `GET` | `/api/auth/me` | Return the signed-in teacher's `{ name, email }` (`401` if not signed in) |
+| `POST` | `/api/auth/login` | Sign in with email and password/OTP (`401` on invalid credentials) |
+| `GET` | `/api/auth/me` | Return `{ name, email, role, mustChangePassword }` (`401` if not signed in) |
+| `POST` | `/api/auth/change-password` | Change password / replace default OTP (`mustChangePassword` becomes `false`) |
 | `POST` | `/api/auth/logout` | Invalidate the current session |
+| `GET` | `/api/admin/teachers` | *(Admin only)* List all accounts and password status (`Active` vs `OTP Pending`) |
+| `POST` | `/api/admin/teachers` | *(Admin only)* Create a teacher with a default or custom temporary OTP |
+| `POST` | `/api/admin/teachers/reset-otp` | *(Admin only)* Reset a teacher's password to a temporary OTP |
 
 ### Years, students, results & analysis
 

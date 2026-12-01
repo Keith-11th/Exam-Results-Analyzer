@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -19,9 +20,6 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api")
 public class ResultsController {
 
-    private static final String PYTHON = "python";
-    private static final String SCRIPT = "../analytics/analyze.py";
-
     public record LearnerSubmission(
             String learnerId,
             String name,
@@ -30,10 +28,18 @@ public class ResultsController {
 
     private final ResultsService service;
     private final JsonMapper jsonMapper;
+    private final String pythonCommand;
+    private final String scriptPath;
 
-    public ResultsController(ResultsService service, JsonMapper jsonMapper) {
+    public ResultsController(
+            ResultsService service,
+            JsonMapper jsonMapper,
+            @Value("${app.python.command:python}") String pythonCommand,
+            @Value("${app.python.script:../analytics/analyze.py}") String scriptPath) {
         this.service = service;
         this.jsonMapper = jsonMapper;
+        this.pythonCommand = pythonCommand;
+        this.scriptPath = scriptPath;
     }
 
     @GetMapping("/years")
@@ -161,7 +167,7 @@ public class ResultsController {
         try {
             String json = jsonMapper.writeValueAsString(service.computeResults(auth.getName(), year));
 
-            Process process = new ProcessBuilder(PYTHON, SCRIPT, "--stdin")
+            Process process = new ProcessBuilder(pythonCommand, scriptPath, "--stdin")
                     .redirectErrorStream(true)
                     .start();
             try (OutputStream os = process.getOutputStream()) {

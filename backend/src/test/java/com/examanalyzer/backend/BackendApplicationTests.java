@@ -164,5 +164,62 @@ class BackendApplicationTests {
         assertEquals(200, regB.statusCode());
         assertEquals("[]", get(teacherB, "/api/results?year=" + enc("Year 1")).body());
         assertEquals("[]", get(teacherB, "/api/results?year=" + enc("Year 7")).body());
+
+        // Non-admin cannot access admin endpoints
+        assertEquals(403, get(teacherB, "/api/admin/teachers").statusCode());
+    }
+
+    @Test
+    void defaultOtpAndAdminTeacherProvisioningFlow() throws Exception {
+        HttpClient admin = newClient();
+        HttpClient teacher = newClient();
+
+        // 1. Seeded School Admin signs in with default OTP -> mustChangePassword is true
+        var adminLogin = post(admin, "/api/auth/login",
+                "{\"email\":\"admin@school.edu\",\"password\":\"School@2026\"}");
+        assertEquals(200, adminLogin.statusCode());
+        assertTrue(adminLogin.body().contains("\"role\":\"ADMIN\""));
+        assertTrue(adminLogin.body().contains("\"mustChangePassword\":true"));
+
+        // 2. Protected endpoints are blocked with 403 until default OTP is changed
+        assertEquals(403, get(admin, "/api/results?year=" + enc("Year 1")).statusCode());
+        assertEquals(403, get(admin, "/api/admin/teachers").statusCode());
+
+        // 3. Changing to same OTP fails (400); changing to a personal password succeeds (200)
+        var samePass = post(admin, "/api/auth/change-password",
+                "{\"currentPassword\":\"School@2026\",\"newPassword\":\"School@2026\"}");
+        assertEquals(400, samePass.statusCode());
+
+        var adminChange = post(admin, "/api/auth/change-password",
+                "{\"currentPassword\":\"School@2026\",\"newPassword\":\"AdminSecure#99\"}");
+        assertEquals(200, adminChange.statusCode());
+        assertTrue(adminChange.body().contains("\"mustChangePassword\":false"));
+
+        // 4. Admin can now create a teacher with default OTP
+        var created = post(admin, "/api/admin/teachers",
+                "{\"name\":\"Sarah Namazzi\",\"email\":\"sarah@school.edu\",\"temporaryOtp\":\"\"}");
+        assertEquals(200, created.statusCode());
+        assertTrue(created.body().contains("\"temporaryOtp\":\"School@2026\""));
+        assertTrue(created.body().contains("\"mustChangePassword\":true"));
+
+        // 5. Sarah signs in with default OTP -> blocked until she sets her own password
+        var sarahLogin = post(teacher, "/api/auth/login",
+                "{\"email\":\"sarah@school.edu\",\"password\":\"School@2026\"}");
+        assertEquals(200, sarahLogin.statusCode());
+        assertTrue(sarahLogin.body().contains("\"mustChangePassword\":true"));
+        assertEquals(403, get(teacher, "/api/results?year=" + enc("Year 1")).statusCode());
+
+        var sarahChange = post(teacher, "/api/auth/change-password",
+                "{\"currentPassword\":\"School@2026\",\"newPassword\":\"SarahPrivate#2026\"}");
+        assertEquals(200, sarahChange.statusCode());
+        assertTrue(sarahChange.body().contains("\"mustChangePassword\":false"));
+        assertEquals(200, get(teacher, "/api/results?year=" + enc("Year 1")).statusCode());
+
+        // 6. Admin resets Sarah's OTP -> Sarah must change password again
+        var reset = post(admin, "/api/admin/teachers/reset-otp",
+                "{\"email\":\"sarah@school.edu\",\"temporaryOtp\":\"TempOtp#77\"}");
+        assertEquals(200, reset.statusCode());
+        assertTrue(reset.body().contains("\"temporaryOtp\":\"TempOtp#77\""));
+        assertEquals(403, get(teacher, "/api/results?year=" + enc("Year 1")).statusCode());
     }
 }
