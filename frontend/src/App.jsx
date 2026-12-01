@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
 import ForcePasswordChange from "./ForcePasswordChange";
 import { AdminTeachersPanel, ChangePasswordPanel } from "./AccountPanels";
+import { downloadStudentReportPdf } from "./exportReportPdf";
 import "./App.css";
 
 const API = "/api";
@@ -1005,9 +1006,29 @@ export default function App() {
               </div>
             )}
           {comment && <p className="comment">{comment}</p>}
-          <button className="print" onClick={() => window.print()}>
-            Print report
-          </button>
+          <div className="report-actions">
+            <button
+              type="button"
+              onClick={() =>
+                downloadStudentReportPdf({
+                  student: selected,
+                  totalLearners: results.length,
+                  classAverage: summary?.classAverage,
+                  analysis: selectedAnalysis,
+                  teacherName: user.name,
+                })
+              }
+            >
+              Download PDF
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => window.print()}
+            >
+              Print report
+            </button>
+          </div>
         </section>
       )}
     </div>
