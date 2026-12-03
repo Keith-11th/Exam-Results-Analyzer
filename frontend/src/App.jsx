@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import AuthPage from "./AuthPage";
 import ForcePasswordChange from "./ForcePasswordChange";
+import Sidebar from "./Sidebar";
 import { AdminTeachersPanel, ChangePasswordPanel } from "./AccountPanels";
 import { downloadStudentReportPdf } from "./exportReportPdf";
 import "./App.css";
@@ -73,6 +74,8 @@ export default function App() {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [teachersList, setTeachersList] = useState([]);
   const [defaultOtp, setDefaultOtp] = useState("");
+  const [activeSection, setActiveSection] = useState("section-add-student");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   function expireSession() {
     setUser(null);
@@ -284,6 +287,27 @@ export default function App() {
     setUser(updatedUser);
     setNotice("Your personal password has been saved.");
     loadYearData(activeYear);
+  }
+
+  function handleNavigateSection(sectionId) {
+    setActiveSection(sectionId);
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function handleOpenAdminFromSidebar() {
+    setShowAdminPanel(true);
+    setShowChangePassword(false);
+    loadTeachers();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleOpenPasswordFromSidebar() {
+    setShowChangePassword(true);
+    setShowAdminPanel(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleNameChange(e) {
@@ -513,55 +537,113 @@ export default function App() {
     : [];
 
   return (
-    <div className="app">
-      <header className="header-bar">
-        <div>
-          <h1>Exam Results Analyzer</h1>
-          <p>
-            Manage separate student rosters for Year 1 to Year 7 across the 4
-            compulsory subjects.
-          </p>
-        </div>
-        <div className="user-bar">
-          <div className="user-meta">
-            <strong>
-              {user.name}
-              {user.role === "ADMIN" && (
-                <span className="admin-badge">Admin</span>
-              )}
-            </strong>
-            <span>{user.email}</span>
-          </div>
-          <div className="user-actions">
-            {user.role === "ADMIN" && (
+    <div className="dashboard-shell">
+      <Sidebar
+        user={user}
+        years={YEARS}
+        activeYear={activeYear}
+        yearCounts={yearCounts}
+        activeSection={activeSection}
+        resultsCount={results.length}
+        hasInsights={Boolean(summary && summary.learners > 0)}
+        selectedStudentName={selected?.name || ""}
+        editingLocked={Boolean(editingId)}
+        showAdminPanel={showAdminPanel}
+        showChangePassword={showChangePassword}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        onSelectYear={handleYearSwitch}
+        onNavigateSection={handleNavigateSection}
+        onOpenAdminPanel={handleOpenAdminFromSidebar}
+        onOpenChangePassword={handleOpenPasswordFromSidebar}
+        onLogout={handleLogout}
+      />
+
+      <div className="dashboard-main">
+        <div className="app">
+          <header className="header-bar">
+            <div className="header-brand">
               <button
                 type="button"
-                className="btn-secondary"
-                onClick={handleToggleAdminPanel}
+                className="mobile-menu-btn"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
               >
-                {showAdminPanel ? "Hide Teachers" : "Manage Teachers"}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <line x1="4" y1="7" x2="20" y2="7" strokeLinecap="round" />
+                  <line x1="4" y1="12" x2="20" y2="12" strokeLinecap="round" />
+                  <line x1="4" y1="17" x2="20" y2="17" strokeLinecap="round" />
+                </svg>
               </button>
-            )}
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                setShowChangePassword((prev) => !prev);
-                setShowAdminPanel(false);
-              }}
-            >
-              Password
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={handleLogout}
-            >
-              Log out
-            </button>
-          </div>
-        </div>
-      </header>
+              <svg
+                className="header-crest"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <rect
+                  width="36"
+                  height="36"
+                  rx="10"
+                  fill="currentColor"
+                  fillOpacity="0.16"
+                />
+                <path
+                  d="M10 24V17M16 24V12M22 24V15M26 11L21 15L16 12L10 17"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <div>
+                <h1>Exam Results Analyzer</h1>
+                <p>
+                  Manage separate student rosters for Year 1 to Year 7 across the 4
+                  compulsory subjects.
+                </p>
+              </div>
+            </div>
+            <div className="user-bar">
+              <div className="user-meta">
+                <strong>
+                  {user.name}
+                  {user.role === "ADMIN" && (
+                    <span className="admin-badge">Admin</span>
+                  )}
+                </strong>
+                <span>{user.email}</span>
+              </div>
+              <div className="user-actions">
+                {user.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={handleToggleAdminPanel}
+                  >
+                    {showAdminPanel ? "Hide Teachers" : "Manage Teachers"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setShowChangePassword((prev) => !prev);
+                    setShowAdminPanel(false);
+                  }}
+                >
+                  Password
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleLogout}
+                >
+                  Log out
+                </button>
+              </div>
+            </div>
+          </header>
 
       {showAdminPanel && user.role === "ADMIN" && (
         <AdminTeachersPanel
@@ -633,7 +715,7 @@ export default function App() {
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
 
-      <section className="card">
+      <section id="section-add-student" className="card">
         <div className="section-head">
           <div>
             <h2>
@@ -735,7 +817,7 @@ export default function App() {
       </section>
 
       {summary && summary.learners > 0 && (
-        <section className="card">
+        <section id="section-insights" className="card">
           <div className="section-head">
             <h2>Class insights — {activeYear}</h2>
             <span className="hint">
@@ -866,7 +948,7 @@ export default function App() {
         </section>
       )}
 
-      <section className="card">
+      <section id="section-ranking" className="card">
         <div className="section-head">
           <h2>{activeYear} class ranking</h2>
           {results.length === 0 && (
@@ -963,7 +1045,7 @@ export default function App() {
       </section>
 
       {selected && (
-        <section className="card report">
+        <section id="section-report" className="card report">
           <div className="section-head">
             <h2>
               Report Card: {selected.name} ({selected.className})
@@ -1031,6 +1113,8 @@ export default function App() {
           </div>
         </section>
       )}
+        </div>
+      </div>
     </div>
   );
 }

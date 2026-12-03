@@ -143,27 +143,6 @@ export default function AuthPage({
             </p>
           </div>
 
-          <div className="auth-segmented" role="tablist" aria-label="Authentication mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isRegister}
-              className={!isRegister ? "seg-btn active" : "seg-btn"}
-              onClick={() => onModeChange("login")}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isRegister}
-              className={isRegister ? "seg-btn active" : "seg-btn"}
-              onClick={() => onModeChange("register")}
-            >
-              Create account
-            </button>
-          </div>
-
           {error && (
             <div className="auth-alert" role="alert">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

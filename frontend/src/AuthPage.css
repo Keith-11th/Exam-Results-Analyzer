@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AuthPage Styles — Uses variables from index.css for easy customization
+   AuthPage Styles — Crisp Blue & White System
    ========================================================================== */
 
 .auth-page {
@@ -37,8 +37,8 @@
 .auth-hero-glow {
   position: absolute;
   inset: -20% -10% auto auto;
-  width: 420px;
-  height: 420px;
+  width: 440px;
+  height: 440px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(96, 165, 250, 0.28) 0%, transparent 70%);
   pointer-events: none;
@@ -62,14 +62,14 @@
 }
 
 .brand-logo-svg {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   color: #93c5fd;
   flex-shrink: 0;
 }
 
 .brand-name {
-  font-size: 17px;
+  font-size: 17.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #ffffff;
@@ -77,15 +77,15 @@
 
 .brand-badge {
   display: inline-block;
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #bfdbfe;
   background: rgba(147, 197, 253, 0.14);
-  border: 1px solid rgba(147, 197, 253, 0.25);
-  padding: 2px 8px;
+  border: 1px solid rgba(147, 197, 253, 0.28);
+  padding: 2px 9px;
   border-radius: 999px;
 }
 
@@ -93,7 +93,7 @@
   margin: 0 0 12px;
   font-size: 32px;
   line-height: 1.18;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.03em;
   color: #ffffff;
 }
@@ -101,7 +101,7 @@
 .hero-copy p {
   margin: 0;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.62;
   color: var(--hero-muted);
 }
 
@@ -125,7 +125,7 @@
   height: 24px;
   border-radius: 999px;
   background: rgba(59, 130, 246, 0.22);
-  border: 1px solid rgba(147, 197, 253, 0.35);
+  border: 1px solid rgba(147, 197, 253, 0.36);
   color: #93c5fd;
   display: inline-flex;
   align-items: center;
@@ -150,12 +150,12 @@
 .hero-feature span {
   display: block;
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.48;
   color: var(--hero-muted);
 }
 
 .hero-preview {
-  background: rgba(15, 23, 42, 0.42);
+  background: rgba(15, 23, 42, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
   padding: 16px 18px;
@@ -167,7 +167,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #93c5fd;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 10px;
 }
 
@@ -207,9 +207,10 @@
 
 .auth-panel {
   width: 100%;
-  max-width: 420px;
+  max-width: 424px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 4px solid var(--brand-primary);
   border-radius: var(--radius-lg);
   padding: 34px 32px 28px;
   box-shadow: var(--shadow-lg);
@@ -243,7 +244,7 @@
 .auth-heading h2 {
   margin: 0 0 6px;
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--text-primary);
 }
@@ -251,43 +252,8 @@
 .auth-heading p {
   margin: 0;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-muted);
-}
-
-/* Segmented tabs */
-.auth-segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 4px;
-  margin-bottom: 20px;
-}
-
-.seg-btn {
-  padding: 9px 12px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.seg-btn:hover {
-  background: rgba(15, 23, 42, 0.04);
-  color: var(--text-primary);
-}
-
-.seg-btn.active {
-  background: var(--surface);
-  color: var(--brand-primary);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 
 /* Alert banner */
@@ -420,7 +386,7 @@
 
 .strength--1 .bar.filled { background: #dc2626; }
 .strength--2 .bar.filled { background: var(--warning); }
-.strength--3 .bar.filled { background: #2563eb; }
+.strength--3 .bar.filled { background: var(--brand-primary); }
 .strength--4 .bar.filled { background: var(--success); }
 
 .strength-label {
@@ -440,20 +406,20 @@
   background: var(--brand-primary);
   color: #ffffff;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
   transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
 
 .auth-submit:hover:not(:disabled) {
   background: var(--brand-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
 }
 
 .auth-submit:active:not(:disabled) {
@@ -494,7 +460,7 @@
   background: transparent;
   color: var(--brand-primary);
   font-size: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
